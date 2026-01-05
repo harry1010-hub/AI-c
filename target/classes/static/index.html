@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Multi Language Compiler</title>
+
+    <script src="https://unpkg.com/monaco-editor@0.45.0/min/vs/loader.js"></script>
+
+    <style>
+        body { margin:0; background:#1e1e1e; color:#d4d4d4; font-family:Consolas; }
+        .header { height:50px; background:#252526; display:flex; align-items:center; padding:0 15px; }
+        select, button { margin-left:10px; background:#0e639c; color:white; border:none; padding:6px; }
+        .main { display:flex; height:calc(100vh - 50px); }
+        #editor { width:65%; }
+        .output { width:35%; background:#111; padding:10px; }
+        pre { background:black; color:#0f0; height:90%; overflow:auto; padding:10px; }
+    </style>
+</head>
+
+<body>
+
+<div class="header">
+    Language:
+    <select id="lang" onchange="changeLang()">
+        <option value="java">Java</option>
+        <option value="cpp">C++</option>
+        <option value="c">C</option>
+        <option value="python">Python</option>
+    </select>
+    <button onclick="run()">▶ Run</button>
+</div>
+
+<div class="main">
+    <div id="editor"></div>
+    <div class="output">
+        <h4>Output</h4>
+        <pre id="outputBox">Ready</pre>
+    </div>
+</div>
+
+<script>
+    let editor;
+
+    const templates = {
+        java: `public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hello Java");
+    }
+}`,
+        cpp: `#include <iostream>
+using namespace std;
+int main(){
+    cout << "Hello C++";
+    return 0;
+}`,
+        c: `#include <stdio.h>
+int main(){
+    printf("Hello C");
+    return 0;
+}`,
+        python: `print("Hello Python")`
+    };
+
+    require.config({ paths: { vs: 'https://unpkg.com/monaco-editor@0.45.0/min/vs' } });
+
+    require(['vs/editor/editor.main'], () => {
+        editor = monaco.editor.create(document.getElementById('editor'), {
+            value: templates.java,
+            language: 'java',
+            theme: 'vs-dark',
+            automaticLayout: true
+        });
+    });
+
+    function changeLang() {
+        const l = document.getElementById("lang").value;
+        editor.setValue(templates[l]);
+        monaco.editor.setModelLanguage(
+            editor.getModel(),
+            l === 'cpp' ? 'cpp' : l
+        );
+    }
+
+    async function run() {
+        const outputBox = document.getElementById("outputBox"); // ✅ FIX
+        outputBox.textContent = "Running...";
+
+        try {
+            const res = await fetch("/api/execute", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    language: document.getElementById("lang").value,
+                    code: editor.getValue()
+                })
+            });
+
+            const data = await res.json();
+            outputBox.textContent = data.output || "No output";
+
+        } catch (err) {
+            outputBox.textContent = "❌ Error: " + err.message;
+        }
+    }
+</script>
+
+</body>
+</html>
